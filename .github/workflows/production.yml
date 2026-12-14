@@ -1,0 +1,29 @@
+name: Regression and production
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run all regression suites
+        shell: bash
+        run: |
+          set -eu
+          for suite in tests/*.cjs; do node "$suite"; done
+  deploy:
+    needs: regression
+    runs-on: ubuntu-latest
+    concurrency:
+      group: photonweave-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish tested revision and verify live files
+        env:
+          SITES_SERVICE_ACCESS: ${{ secrets.SITES_SERVICE_ACCESS }}
+          SITES_RELEASE_KEY: ${{ secrets.SITES_RELEASE_KEY }}
+        run: node deploy/publish.mjs
