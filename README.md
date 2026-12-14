@@ -100,7 +100,7 @@ verify 同时评价 B/C/D，退出状态仍取决于全部 57 个工况；读取
 
 ### main 自动发布
 
-[打开 PhotonWeave 实验台](https://chenerb.github.io/photonweave-demo/)。main 的回归测试全部通过后，工作流将该提交的 dist/ 文件树同步到独立公开库 chenerb/photonweave-demo 的 main，由 GitHub Pages 发布。源仓库和 agent-kit.zip 保持私有。在 Pages 生成的实验分享链接可以直接在未登录的浏览器中打开。
+[打开 PhotonWeave 实验台](https://chenerb.github.io/photonweave-design-lab/)。main 的回归测试全部通过后，GitHub Pages 直接从本公开库发布该提交的 dist/ 静态文件。Agent 验证包位于仓库根目录。在 Pages 生成的实验分享链接可以直接在未登录的浏览器中打开。
 
 推送到 main 后，GitHub Actions 运行 tests/ 下的全部 .cjs 回归套件。全部通过后，发布作业从同一提交收集 dist/ 静态资源，在原 Sites 网址原子替换整份实验台。部署作业读回提交号和资源包摘要，并校验首页、七胞页面和前端脚本。重新发布旧内容请在 main 上创建 revert 提交。
 
