@@ -14,6 +14,26 @@ jobs:
         run: |
           set -eu
           for suite in tests/*.cjs; do node "$suite"; done
+      - name: Package tested website for GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/
+  pages:
+    needs: regression
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency:
+      group: github-pages-production
+      cancel-in-progress: false
+    steps:
+      - name: Publish website
+        id: publish
+        uses: actions/deploy-pages@v4
   deploy:
     needs: regression
     runs-on: ubuntu-latest
