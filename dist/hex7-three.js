@@ -2,7 +2,7 @@
 function makeChipScene(host, mesh, pick, padMap=mesh){
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setClearColor(0x0c202a);
- host.append(renderer.domElement);renderer.domElement.setAttribute('aria-label','可旋转的七胞光子芯片三维构造');
+ host.append(renderer.domElement);renderer.domElement.setAttribute('aria-label','可旋转的阵列光路');
  const camera=new T.OrthographicCamera(-6,6,5,-5,.1,90);
  const points=mesh.ports.map(p=>new T.Vector3(p.xy[0],0,p.xy[1]));
  const bounds=new T.Box3().setFromPoints(points),center=bounds.getCenter(new T.Vector3());
@@ -31,9 +31,9 @@ function makeChipScene(host, mesh, pick, padMap=mesh){
   const mat=material(0x367979),base=box(group,mat,0,.023,0,.67,.046,.32);
   for(const side of [-1,1]){
    box(group,strip,0,.064,.075*side,.64,.018,.023);
-   const ring=new T.Mesh(ringGeom,resonator);ring.rotation.x=-Math.PI/2;ring.position.set(.105*side,.083,.005*side);group.add(ring);
+   const ring=new T.Mesh(ringGeom,resonator);ring.rotation.x=-Math.PI/2;ring.position.set(.105*side,.083,.005*side);if(mesh.type!=='mzi'&&(mesh.type!=='bank'||side===1))group.add(ring);
    box(group,gold,-.11*side,.084,.11*side,.14,.014,.024);
-   box(group,strip,.222*side,.066,0,.062,.018,.16);
+   if(mesh.type!=='bank')box(group,strip,.222*side,.066,0,.062,.018,.16);
   }
   group.traverse(o=>{if(o.isMesh){o.userData.unit=n.index;hitObjects.push(o)}});units.push(base);
  }

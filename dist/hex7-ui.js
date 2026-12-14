@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id),colors=['#008b73','#3164cd','#9761aa','#c2701c','#a84056'];
 let config,report,index=0,selected=0,linkFocus=null;
-const embeddedNet=typeof embeddedDesign==='undefined'?null:embeddedDesign?.topology;
+const prior=Experiment.resume&&Experiment.get()?.design?.type==='hex7'?Experiment.get():null;
+const embeddedNet=typeof embeddedDesign==='undefined'?prior?.design.topology:embeddedDesign?.topology;
 let engine=(embeddedNet?embeddedNet===Hex7V2.version:new URLSearchParams(location.search).get('net')!=='v1')?Hex7V2:Hex7;
 let M=engine.mesh, defaultReport=engine.measure(engine.example());
 const baselineCache=new Map();
@@ -31,7 +32,7 @@ function graph(f){
  });
  const maxY=Math.max(422,...M.ports.map(p=>sy(p.xy[1])+30)),minY=Math.min(0,...M.ports.map(p=>sy(p.xy[1])-20));
  $('schematic').innerHTML='<svg viewBox="0 '+minY+' 760 '+(maxY-minY)+'" font-family="monospace" aria-label="七胞四端口网表">'+s+'</svg>';
- $('schematic').querySelectorAll('[data-tbu]').forEach(g=>{g.onclick=()=>{selected=+g.dataset.tbu;render()};g.onkeydown=e=>{if(e.key==='Enter')g.onclick()}});
+ $('schematic').querySelectorAll('[data-tbu]').forEach(g=>{g.onclick=()=>{selected=+g.dataset.tbu;render();inspectUnit()};g.onkeydown=e=>{if(e.key==='Enter')g.onclick()}});
 }
 function spectrum(f){
  const X=w=>45+(w-1540)*34.5,Y=p=>151-2.5*(60+Math.max(-60,Math.min(0,10*Math.log10(Math.max(1e-30,p)))));
@@ -44,7 +45,10 @@ function spectrum(f){
  s+='<path d="M'+X(f.w)+' 0V151" stroke="#253c46" stroke-dasharray="3 3"/>';$('spectrum').innerHTML=s;
  $('bands').innerHTML=report.filters.map((v,i)=>'<span style="color:'+colors[i]+'">'+v.output+' 峰 '+fmt(v.peak_nm,2)+' nm</span>').join('　');
 }
+function inspectUnit(){Experiment.inspect('hex7',M.nodes[selected].id)}
+$('structure').onclick=inspectUnit;
 function render(){
+ Experiment.persist(config,$('task').value,M.nodes[selected].id,index,currentBase);
  const f=report.frames[index],n=M.nodes[selected];$('unit').value=selected;graph(f);if(threeView&&chipScene)chipScene.update(f,selected,linkFocus);spectrum(f);comparison(f);
  $('condition').textContent=f.task+' · '+f.input+' → '+f.target+' · '+f.w+' nm';
  $('meters').innerHTML=Object.entries(f.values).map(([k,v])=>'<div class="meter"><b>'+k+'</b><i><b style="width:'+Math.min(100,v*100)+'%"></b></i><output>'+fmt(v,5)+'</output></div>').join('');
@@ -137,7 +141,7 @@ function view(three){
  $('view3').setAttribute('aria-pressed',String(three));$('view2').setAttribute('aria-pressed',String(!three));
  if(three&&chipScene&&report)chipScene.update(report.frames[index],selected,linkFocus);
 }
-function prepareScene(){const pose=chipScene?.pose();chipScene?.dispose();chipScene=null;$('view3').disabled=false;try{chipScene=makeChipScene($('chip3'),M,hit=>{if(hit.unit!==undefined)selected=hit.unit;if(hit.link!==undefined){linkFocus=hit.link;selected=M.links[hit.link].a>>2}render()},Hex7.mesh);chipScene.restore(pose);view(threeView)}
+function prepareScene(){const pose=chipScene?.pose();chipScene?.dispose();chipScene=null;$('view3').disabled=false;try{chipScene=makeChipScene($('chip3'),M,hit=>{if(hit.unit!==undefined)selected=hit.unit;if(hit.link!==undefined){linkFocus=hit.link;selected=M.links[hit.link].a>>2}render();if(hit.unit!==undefined)inspectUnit()},Hex7.mesh);chipScene.restore(pose);view(threeView)}
 catch(e){view(false);$('view3').disabled=true;$('viewhint').textContent='此浏览器无法创建 WebGL 场景，已显示同网表二维端口图。'}
 }
 function setModel(next){
@@ -152,9 +156,18 @@ function changeModel(next){
 $('net1').onclick=()=>changeModel(Hex7);$('net2').onclick=()=>changeModel(Hex7V2);
 prepareScene();
 $('view3').onclick=()=>view(true);$('view2').onclick=()=>view(false);$('inspect3').onclick=()=>chipScene?.inspect(selected);$('homeview').onclick=()=>chipScene?.reset();
-let initial=typeof embeddedDesign==='undefined'?null:embeddedDesign;
+let initial=typeof embeddedDesign==='undefined'?prior?.design??null:embeddedDesign;
 if(typeof embeddedDesign==='undefined'){try{const saved=sessionStorage.getItem('hex7-import');if(saved){initial=JSON.parse(saved);sessionStorage.removeItem('hex7-import')}}catch{}}
 if(initial===null)baseline(engine===Hex7V2?'C':'B');else{
  if(initial?.topology===Hex7.version||initial?.topology===Hex7V2.version)setModel(initial.topology===Hex7.version?Hex7:Hex7V2);
- try{engine.normalize(initial)}catch{baseline(engine===Hex7V2?'C':'B')}submit(initial)
+ try{engine.normalize(initial)}catch{baseline(engine===Hex7V2?'C':'B')}submit(initial,prior?.source||'自定义 DAC')
 }
+
+if(prior){
+ $('task').value=prior.task||'';
+ index=prior.frame??Math.max(0,report.frames.findIndex(f=>f.task===prior.task&&f.pass));
+ if(report.frames[index]?.task!==prior.task&&prior.task)index=Math.max(0,report.frames.findIndex(f=>f.task===prior.task));
+ selected=Math.max(0,M.nodes.findIndex(n=>n.id===prior.unit));render();
+}
+Experiment.active(Experiment.mode==='verify'?'verify':'sim');
+if(Experiment.mode==='verify')showPage('compare');

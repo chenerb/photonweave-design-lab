@@ -78,4 +78,5 @@ function draw(){
  $('plot').innerHTML='<g font-family="monospace" font-size="12" fill="#637779">'+grid+'</g><polygon points="45,135 '+pts+' 730,135" fill="#2e9c79" opacity=".09"/><polyline fill="none" stroke="#178269" stroke-width="2" points="'+pts+'"/>';
  $('metric').textContent='1550 nm　'+data[800].toFixed(2)+' dB　 ·　'+(current.family==='delay'?'群时延 '+(values.length*4.2/299.792458).toFixed(2)+' ps':'扫描步长 0.025 nm')+'　 ·　显示下限 −40 dB';
 }
-$('search').oninput=menu;selectDesign(current);
+$('search').oninput=menu;selectDesign(designs.find(d=>d.file==='sources/'+new URLSearchParams(location.search).get('device'))||current);
+Experiment.nav();const lab=Experiment.get();if(lab){$('returnLab').hidden=false;$('returnLab').href=Experiment.href(lab.mode);$('returnLab').textContent='← 返回实验 · '+(lab.unit||Experiment.taskNames[lab.task]||'当前阵列')}

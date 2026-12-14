@@ -119,6 +119,6 @@ const Bench=(()=>{
   }catch(e){issues.push({severity:'error',code:'SOLVE',part:'design',message:e.message});}
   return report;
  }
- return {version,tasks,example,verify,controls};
+ return {version,tasks,example,verify,controls,evaluate};
 })();
 if(typeof module!=='undefined')module.exports=Bench;

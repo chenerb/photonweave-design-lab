@@ -1,6 +1,6 @@
 # PhotonWeave 光芯片设计验证
 
-打开 dist/index.html 即可在本地提交网表、查看链路功率、回放工况及定位错误。原阵列工作台在 dist/simulator.html。命令行需要 Node.js 18+，无依赖安装。
+在项目目录运行 python3 -m http.server 8765 --directory dist，打开本地首页选择阵列、任务和 DAC。仿真、验证和单元的器件参考共享当前标签页的实验配置。独立扫参工具位于 simulator.html?sweep=1。命令行需要 Node.js 18+，无依赖安装。
 
 ## Agent 接口
 

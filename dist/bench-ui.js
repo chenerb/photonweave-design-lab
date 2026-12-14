@@ -2,9 +2,35 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const architectures={mzi:'前馈 MZI 网格',bank:'MRR 权重阵列',hex:'六边形 MRR–MZI 网格'};
 let design,run,frame=0,selected,timer,zoom=false;
+const prior=Experiment.resume?Experiment.get():null;
+let source=prior?.source||'参考设计',chip=null,threeView=true;
+let probe=null;
+$('stimulus').hidden=Experiment.mode!=='sim';
+$('excite').onclick=()=>{if(!run.frames.length||!$('wavelength').reportValidity()||!$('wavelength').value)return;probe={input:$('inputPort').value,w:+$('wavelength').value};render()};
+$('follow').onclick=()=>{probe=null;render()};
+function inspectUnit(){const n=design?.nodes?.find(n=>n.id===selected);if(n)Experiment.inspect(design.type,n.id,n)}
+$('structure').onclick=inspectUnit;
+function switchView(){
+ $('small3d').hidden=!threeView;$('drawing').hidden=threeView;
+ $('switchView').textContent=threeView?'查看二维端口图':'查看三维光路';
+}
+$('switchView').onclick=()=>{threeView=!threeView;switchView();render()};
+function buildChip(){
+ chip?.dispose();chip=null;$('switchView').disabled=false;
+ try{
+  if(!run.frames.length)throw Error();
+  const {coords,pins,outer}=layout(),point=([x,y])=>[x/92,y/68],keys=[...pins.keys()];
+  const mesh={type:design.type,nodes:design.nodes.map((n,index)=>({index,id:n.id,angle:0,center:point(coords.get(n.id))})),ports:[...pins.values()].map(p=>({xy:point(p)})),links:design.edges.map(([a,b])=>({a:keys.indexOf(a),b:keys.indexOf(b)})),cells:[...outer].map(([id,p])=>({id,center:point(p)})),boundary:[]};
+  chip=makeChipScene($('small3d'),mesh,hit=>{if(hit.unit!==undefined){selected=design.nodes[hit.unit].id;render();inspectUnit()}});
+ }catch{threeView=false;$('switchView').disabled=true}
+ switchView();
+}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
 function applyDesign(value,focus){
- stop();design=value;run=Bench.verify(value);frame=0;
+ stop();if(design?.type!==value?.type)probe=null;
+ $('inputPort').replaceChildren(...(Bench.tasks[value?.type]?.inputs||[]).map(v=>new Option(v,v)));
+ if(probe)$('inputPort').value=probe.input;
+ design=value;run=Bench.verify(value);frame=0;
  selected=focus||value?.nodes?.[0]?.id;
  $('json').value=JSON.stringify(value,null,2);$('parse').textContent='';
  const ready=Boolean(run.metrics)&&run.frames.length>0,task=Object.hasOwn(Bench.tasks,value?.type)?Bench.tasks[value.type]:null;
@@ -21,7 +47,7 @@ function applyDesign(value,focus){
   const b=document.createElement('button');b.className='issue '+item.severity;b.textContent=(item.severity==='warning'?'警告':'错误')+' · '+item.code+' · '+item.part+'　'+item.message;
   b.onclick=()=>{stop();if(item.part.startsWith('edge ')){const e=value.edges[Number(item.part.slice(5))];selected=Array.isArray(e)?e.find(p=>typeof p==='string'&&p.includes('.'))?.split('.')[0]:selected;}if(item.frame!==undefined)frame=item.frame;if(value?.nodes?.some?.(n=>n?.id===item.part))selected=item.part;else if(item.frame!==undefined)selected=value.edges.find(e=>e[1]===item.part)?.[0]?.split('.')[0];render();};$('issues').append(b);
  }
- render();
+ buildChip();render();
 }
 function layout(){
  const ns=design.nodes,t=design.type,coords=new Map(),pins=new Map(),outer=new Map(),level=new Map();
@@ -80,17 +106,23 @@ function scene(f){
  }
  for(const [id,[x,y]] of outer){const failed=diagnostics.some(e=>e.part===id);svg+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+(failed?'#ff8979':'#c7e8dc')+'"/><text x="'+x+'" y="'+(y-8)+'" fill="'+(failed?'#ff8979':'#d3e8e4')+'" text-anchor="middle" font-size="12">'+esc(id)+'</text>'}
  $('drawing').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" style="background:#112e39" viewBox="0 0 800 310" aria-label="从设计网表生成的光路工程图" font-family="monospace">'+svg+'</svg>';
- $('drawing').querySelectorAll('[data-node]').forEach(el=>{const pick=()=>{selected=el.dataset.node;render()};el.onclick=pick;el.onkeydown=e=>{if(e.key==='Enter')pick()};});
+ $('drawing').querySelectorAll('[data-node]').forEach(el=>{const pick=()=>{selected=el.dataset.node;render();inspectUnit()};el.onclick=pick;el.onkeydown=e=>{if(e.key==='Enter')pick()};});
 }
 function render(){
- const f=run.frames[frame],n=Array.isArray(design?.nodes)?design.nodes.find(n=>n?.id===selected):null;
+ const verified=run.frames[frame],f=verified&&probe?Bench.evaluate(design,probe.input,probe.w):verified,n=Array.isArray(design?.nodes)?design.nodes.find(n=>n?.id===selected):null;
  $('drawing').classList.toggle('zoom',zoom);$('unit').value=selected;$('seek').value=frame;$('caption').textContent=(design?.nodes?.length||0)+' 个单元 · '+(design?.edges?.length||0)+' 条连接';
+ $('context').textContent=(architectures[design?.type]||'')+' · '+source;
+ $('excitation').textContent=f?(probe?'自由激励':'跟随验证工况')+' · '+f.input+' · '+f.wavelength_nm+' nm · 1 mW':'';
+ if(f){
+  Experiment.persist(design,design.type,selected,frame,source,probe);
+  if(threeView&&chip)chip.update({related:[],linkPower:f.links},Math.max(0,design.nodes.findIndex(n=>n.id===selected)),null);
+ }
  scene(f);$('ports').replaceChildren();
  if(f)for(const [id,v] of Object.entries(f.outputs)){
   const row=document.createElement('div');row.className='meter';row.innerHTML='<b>'+esc(id)+'</b><i><b style="width:'+Math.min(100,v*100)+'%"></b></i><output>'+v.toFixed(4)+'</output>';$('ports').append(row);
  }else $('ports').textContent='等待有效连接';
  const u=f?.units[selected];$('unitinfo').textContent=u?'输入 '+u.input_mW.toFixed(4)+' mW · 输出 '+u.output_mW.toFixed(4)+' mW · 加热 '+u.heater_mW.toFixed(2)+' mW':'暂无单元读数';
- $('frameinfo').textContent=f?(frame+1)+' / '+run.frames.length+'　'+f.input+' → '+f.target+'　'+f.wavelength_nm+' nm　'+(f.pass?'通过':'失败'):'无可回放工况';
+ $('frameinfo').textContent=f?(frame+1)+' / '+run.frames.length+'　'+verified.input+' → '+verified.target+'　'+verified.wavelength_nm+' nm　'+(verified.pass?'通过':'失败'):'无可回放工况';
  $('trend').innerHTML='';
  if(f){
   const pts=run.frames,xx=i=>42+i*840/Math.max(1,pts.length-1),yy=p=>84-72*p;
@@ -107,22 +139,24 @@ function render(){
   const label=document.createElement('label'),s=document.createElement('input'),o=document.createElement('output');s.type='range';
   Object.assign(s,k==='r'?{min:design.type==='hex'?6:3.5,max:design.type==='hex'?18:30,step:.1}:{min:0,max:255,step:1});
   s.value=n[k];o.value=n[k];label.append(({q:design.type==='bank'?'环 DAC':'上臂 DAC',p:design.type==='hex'?'下臂 DAC':'输出 DAC',ra:'上环 DAC',rb:'下环 DAC',r:'半径 µm'})[k],s,o);
-  s.oninput=()=>o.value=s.value;s.onchange=()=>{const old=frame;n[k]=Number(s.value);applyDesign(design,n.id);frame=Math.min(old,Math.max(0,run.frames.length-1));render()};$('controls').append(label);
+  s.oninput=()=>o.value=s.value;s.onchange=()=>{source="已编辑 DAC";const old=frame;n[k]=Number(s.value);applyDesign(design,n.id);frame=Math.min(old,Math.max(0,run.frames.length-1));render()};$('controls').append(label);
  }
 }
 $('layer').onchange=render;
 $('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'适应视口':'放大图纸';render()};
 $('svgout').onclick=()=>{const svg=$('drawing').querySelector('svg');if(svg)saveBlob('engineering-frame-'+(frame+1)+'.svg',new XMLSerializer().serializeToString(svg),'image/svg+xml')};
-$('fault').onclick=()=>{const d=Bench.example(Object.hasOwn(Bench.tasks,design?.type)?design.type:'mzi');d.nodes[0].q=255;applyDesign(d);const failed=run.frames.findIndex(f=>!f.pass);if(failed>=0){frame=failed;render();}};
-function loadText(t){try{const parsed=JSON.parse(t);if(typeof embeddedDesign==='undefined'&&(Array.isArray(parsed)||parsed?.type==='hex7')){sessionStorage.setItem('hex7-import',JSON.stringify(parsed));location.href='hex7.html';return;}applyDesign(parsed);}catch(e){applyDesign(null);$('json').value=t;$('parse').textContent='JSON 错误：'+e.message;$('editor').open=true;}}
-for(const [type,name] of Object.entries(architectures)){const b=document.createElement('button');b.dataset.type=type;b.textContent=type==='hex'?'六边形阵列 · 7 胞 34 TBU':name;b.onclick=()=>type==='hex'&&typeof embeddedDesign==='undefined'?(location.href='hex7.html'):applyDesign(Bench.example(type));$('presets').append(b)}
+$('fault').onclick=()=>{source='故障样例';const d=Bench.example(Object.hasOwn(Bench.tasks,design?.type)?design.type:'mzi');d.nodes[0].q=255;applyDesign(d);const failed=run.frames.findIndex(f=>!f.pass);if(failed>=0){frame=failed;render();}};
+function loadText(t){try{source='自定义配置';const parsed=JSON.parse(t);if(typeof embeddedDesign==='undefined'&&(Array.isArray(parsed)||parsed?.type==='hex7')){sessionStorage.setItem('hex7-import',JSON.stringify(parsed));location.href='hex7.html';return;}applyDesign(parsed);}catch(e){applyDesign(null);$('json').value=t;$('parse').textContent='JSON 错误：'+e.message;$('editor').open=true;}}
+for(const [type,name] of Object.entries(architectures)){const b=document.createElement('button');b.dataset.type=type;b.textContent=type==='hex'?'六边形阵列 · 7 胞 34 TBU':name;b.onclick=()=>{source='参考设计';return type==='hex'&&typeof embeddedDesign==='undefined'?(location.href='hex7.html'):applyDesign(Bench.example(type))};$('presets').append(b)}
 $('apply').onclick=()=>loadText($('json').value);
 $('upload').onchange=async e=>{const file=e.target.files[0];if(file)loadText(await file.text());e.target.value=''};
 $('unit').onchange=e=>{selected=e.target.value;render()};
-$('seek').oninput=e=>{stop();frame=+e.target.value;render()};
+$('seek').oninput=e=>{stop();probe=null;frame=+e.target.value;render()};
 $('trend').onclick=e=>{if(!run.frames.length)return;const rect=e.currentTarget.getBoundingClientRect();stop();frame=Math.max(0,Math.min(run.frames.length-1,Math.round((((e.clientX-rect.left)/rect.width*900)-42)/840*(run.frames.length-1))));render()};
 $('play').onclick=()=>{if(timer){stop();return} $('play').textContent='暂停';timer=setInterval(()=>{frame=(frame+1)%run.frames.length;render()},700)};
 function download(name,value){saveBlob(name,JSON.stringify(value,null,2),'application/json')}
 function saveBlob(name,content,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('export').onclick=()=>download('design.json',design);$('report').onclick=()=>download('verification.json',{design,...run});
-applyDesign(typeof embeddedDesign==='undefined'?Bench.example('mzi'):embeddedDesign);
+applyDesign(typeof embeddedDesign==='undefined'?(prior?.design||Bench.example('mzi')):embeddedDesign,prior?.unit);
+if(prior&&run.frames.length){if(prior.probe&&Experiment.mode==='sim'){probe=prior.probe;$('inputPort').value=probe.input;$('wavelength').value=probe.w}frame=Math.min(prior.frame||0,run.frames.length-1);render()}
+if(Experiment.mode==='sim'){document.querySelector('h1').textContent='阵列仿真';Experiment.active('sim')}
