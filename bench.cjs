@@ -8,7 +8,8 @@ function emit(x){process.stdout.write(JSON.stringify(x,null,2)+'\n')}
 function usage(){throw Error('用法: node bench.cjs example mzi|bank|hex|hex7 或 node bench.cjs verify mzi|bank|hex|hex7 design.json [工程图.html]；文件名 - 表示标准输入。')}
 try{
  if((!Object.hasOwn(Bench.tasks,task)&&task!=='hex7')||extra.length)usage();
- if(command==='example'&&!file)emit(task==='hex7'?Hex7.example():Bench.example(task));
+ if(command==='baseline'&&task==='hex7'&&['B','C','D'].includes(file)&&!html)emit(Hex7.normalize(require('./dist/hex7-baselines.js')[file]));
+ else if(command==='example'&&!file)emit(task==='hex7'?Hex7.example():Bench.example(task));
  else if(command==='verify'&&file){
   const design=JSON.parse(fs.readFileSync(file==='-'?0:file,'utf8'));
   if(task!=='hex7'&&design?.type!==task)throw Error('设计类型与指定合同不一致');

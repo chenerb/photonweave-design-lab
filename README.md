@@ -40,3 +40,39 @@ node tests/hex7.cjs
 支持裸 136 元 JSON 数组或 {type:"hex7", topology:"hex7-portmap-1", dac:[…]}。每只 TBU 占连续 4 个整数码，顺序为上臂、下臂、上环、下环，T01 使用数组 0–3。示例是初始配置，可用于核对失败定位。返回码 0/1/2 分别为通过标称初筛、性能失败和输入无效。
 
 一次提交固定同一 DAC 向量。报告给出 5 个 B 参考波长、8 个 C 输入/波长和 44 个 D 输入/波长工况；C/D 另附 4×4 复矩阵、有效效率和保真度。完整五端口谱采用 in1 单位入射，1540–1560 nm 每 0.05 nm 取样，滤波筛查在各波段内寻找局部峰并检查中心误差、峰间距与延迟起伏。报告 frames[].related 给出在当前输入与观测端之间正反向场重叠最大的链路，i 指向 mesh.links，pin 到单元编号为 floor(pin/4)。这是场关联定位。求解范围是全阵列标称稳态，任务 B 的单胞隔离、D 的自适应谱细化和任务书中的物理签核还需独立验证。
+
+## 冻结七胞的参考配置
+
+打开七胞工作台会载入 B 基线并选中通过工况。原默认配置可在“默认”按钮中复现。切换 B/C/D 会替换全部 136 路码并重新运行相同的验证器。调参后标记为自定义。五个端口均提供默认与当前配置的同色虚实线叠加。复振幅矩阵在同一输入顺序、波长和输出参考面下对照。失败表列出各门槛、默认值、当前值与超差量。
+
+| 配置 | 本任务通过数 | 原默认 → 优化结果 |
+|---|---:|---|
+| B 滤波 | 2/5 | 1548.286 nm 与 1549.471 nm 均满足全部 B 单通道门槛；默认通过 0 个 |
+| C 双波长路由 | 0/8 | 平均保真度 0.1095 → 0.6135 |
+| D 宽带路由 | 0/44 | 平均保真度 0.0325 → 0.4921 |
+
+固定模型 hex7-portmap-1，网表 JSON 的 SHA-256 为 ebcf4b966e64620ff23235f83d9fe2d6cffeafd8bb9508cf94b652597e2719b4。tests/hex7-baselines.cjs 另外检查求解器与器件模型的文件散列。冻结接线下，匹配的 out3 和 out5 的入射场为零。out2=T17.d 只依赖 T17.a；out4=T21.a 通过 T21.d←T17.c 也只依赖 T17.a。对于四个西侧输入，第 2、4 输出行成比例，故 rank(U)≤3。对本任务的酉目标矩阵 P，|tr(P†U)|²≤rank(U)·||U||²_F，因此 F≤0.75。C/D 在此硬件上无法达到逐波长 0.90、平均 0.95 的合同要求。基线保留全部失败工况。
+
+```sh
+node bench.cjs baseline hex7 B > baseline-b.json
+node bench.cjs verify hex7 baseline-b.json replay.html > result.json
+node tests/hex7-baselines.cjs
+```
+
+上例的验证退出码为 1，因为完整 57 项合同仍有失败；result.json 和 replay.html 可正常使用。Three.js 0.160.1 与许可证随包提供，场景从网表生成 34 个双环单元、62 条内部链路及外部接口。点击可选中器件或链路，放大所选 TBU 可观察双环和加热器。厚度、器件细节与外部接入线仅用于结构示意。无 WebGL 时可使用二维端口图。
+
+### 搜索与复验
+
+离线搜索使用 Python、NumPy、SciPy 和 Node。运行平台或复验整数配置只需 Node。search.py 用稀疏复数联立方程及正反向场导数优化连续加热相位，再舍入为 0–255 整数。B 的候选继续约束带内相位斜率并检查峰位置，C/D 用原 JS 求解器逐码局部搜索。所发布的通过数全部来自未修改的 Hex7.measure。
+
+```sh
+python optimization/search.py B b0.json
+python optimization/refine_filter.py b0.json b2.json 2 350
+python optimization/refine_filter.py b2.json b23.json 23 700
+python optimization/search.py C c0.json
+node optimization/polish.cjs C c0.json c1.json
+python optimization/search.py D d0.json
+node optimization/polish.cjs D d0.json d1.json
+```
+
+浮点搜索轨迹会随线性代数库而变化。已发布整数码以 dist/hex7-baselines.js 为准。
