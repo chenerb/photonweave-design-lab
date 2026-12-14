@@ -48,7 +48,7 @@ function choose(id){
 }
 function activate(type){
  g=graphs[type];el('title').textContent=modes[type][0];el('intro').textContent=modes[type][2];el('legend').textContent=modes[type][1];
- el('tabs').replaceChildren(...Object.keys(modes).map(k=>{const b=document.createElement('button');b.innerHTML='<strong>'+modes[k][0]+'</strong><span>'+modes[k][1]+'</span>';b.classList.toggle('active',k===type);b.onclick=()=>activate(k);return b;}));
+ el('tabs').replaceChildren(...Object.keys(modes).map(k=>{const b=document.createElement('button');b.innerHTML='<strong>'+modes[k][0]+'</strong><span>'+modes[k][1]+'</span>';b.classList.toggle('active',k===type);if(k==='hex')b.innerHTML='<strong>六边形 MRR–MZI 阵列</strong><span>7 HEX · 34 TBU</span>';b.onclick=()=>k==='hex'?(location.href='hex7.html'):activate(k);return b;}));
  el('unit').innerHTML=g.nodes.map(n=>'<option>'+n.id+'</option>').join('');el('unit').onchange=e=>choose(e.target.value);
  const exc=el('excite');exc.replaceChildren();
  if(type==='bank')exc.textContent='1548 / 1549 / 1550 / 1551 nm · 各 0.25 mW';

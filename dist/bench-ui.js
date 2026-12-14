@@ -114,8 +114,8 @@ $('layer').onchange=render;
 $('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'适应视口':'放大图纸';render()};
 $('svgout').onclick=()=>{const svg=$('drawing').querySelector('svg');if(svg)saveBlob('engineering-frame-'+(frame+1)+'.svg',new XMLSerializer().serializeToString(svg),'image/svg+xml')};
 $('fault').onclick=()=>{const d=Bench.example(Object.hasOwn(Bench.tasks,design?.type)?design.type:'mzi');d.nodes[0].q=255;applyDesign(d);const failed=run.frames.findIndex(f=>!f.pass);if(failed>=0){frame=failed;render();}};
-function loadText(t){try{applyDesign(JSON.parse(t));}catch(e){applyDesign(null);$('json').value=t;$('parse').textContent='JSON 错误：'+e.message;$('editor').open=true;}}
-for(const [type,name] of Object.entries(architectures)){const b=document.createElement('button');b.dataset.type=type;b.textContent=name;b.onclick=()=>applyDesign(Bench.example(type));$('presets').append(b)}
+function loadText(t){try{const parsed=JSON.parse(t);if(typeof embeddedDesign==='undefined'&&(Array.isArray(parsed)||parsed?.type==='hex7')){sessionStorage.setItem('hex7-import',JSON.stringify(parsed));location.href='hex7.html';return;}applyDesign(parsed);}catch(e){applyDesign(null);$('json').value=t;$('parse').textContent='JSON 错误：'+e.message;$('editor').open=true;}}
+for(const [type,name] of Object.entries(architectures)){const b=document.createElement('button');b.dataset.type=type;b.textContent=type==='hex'?'六边形阵列 · 7 胞 34 TBU':name;b.onclick=()=>type==='hex'&&typeof embeddedDesign==='undefined'?(location.href='hex7.html'):applyDesign(Bench.example(type));$('presets').append(b)}
 $('apply').onclick=()=>loadText($('json').value);
 $('upload').onchange=async e=>{const file=e.target.files[0];if(file)loadText(await file.text());e.target.value=''};
 $('unit').onchange=e=>{selected=e.target.value;render()};

@@ -26,3 +26,17 @@ node tests/benchmark.cjs
 ## 模型适用范围
 
 本版本是公开、确定性的紧凑模型 benchmark。DAC 为 0–255 整数。依据附带的开源 gdsfactory strip 截面，权重环半径下限 3.5 µm，演示搜索上限 30 µm。六边形环半径按项目窗口 6–18 µm。TiW 电流密度与截面对应每通道 30 mA 上限，202 Ω 加热器，假设 Pπ 为 80 mW。全部合同使用固定模型与端口激励；本版未评测流片 DRC/LVS、热串扰、统计良率或实测闭环。参数资料见原站工艺说明及 dist/sources/presets.py。
+
+## 七胞冻结网表与 136 路 DAC
+
+进入 dist/hex7.html。七个完整六边形共享八条边，每个不同边对应一只双 MRR 的 MZI。62 条双向内部连接、12 个外部/测试/终端端点占满 136 个引脚。网表版本 hex7-portmap-1；在“Agent 配置与端口表”可导出节点、胞、a/b/c/d 参考位置、内部连接及边界端口。links 的 a、b 是 ports 的零基下标。每个 TBU 两端对应 a/b 和 c/d，反向使用正向散射块的转置。
+
+```sh
+node bench.cjs example hex7 > controls.json
+node bench.cjs verify hex7 controls.json replay.html > report.json
+node tests/hex7.cjs
+```
+
+支持裸 136 元 JSON 数组或 {type:"hex7", topology:"hex7-portmap-1", dac:[…]}。每只 TBU 占连续 4 个整数码，顺序为上臂、下臂、上环、下环，T01 使用数组 0–3。示例是初始配置，可用于核对失败定位。返回码 0/1/2 分别为通过标称初筛、性能失败和输入无效。
+
+一次提交固定同一 DAC 向量。报告给出 5 个 B 参考波长、8 个 C 输入/波长和 44 个 D 输入/波长工况；C/D 另附 4×4 复矩阵、有效效率和保真度。完整五端口谱采用 in1 单位入射，1540–1560 nm 每 0.05 nm 取样，滤波筛查在各波段内寻找局部峰并检查中心误差、峰间距与延迟起伏。报告 frames[].related 给出在当前输入与观测端之间正反向场重叠最大的链路，i 指向 mesh.links，pin 到单元编号为 floor(pin/4)。这是场关联定位。求解范围是全阵列标称稳态，任务 B 的单胞隔离、D 的自适应谱细化和任务书中的物理签核还需独立验证。
