@@ -1,5 +1,5 @@
 // All positions, ports and optical link IDs come from the frozen mesh.
-function makeChipScene(host, mesh, pick){
+function makeChipScene(host, mesh, pick, padMap=mesh){
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setClearColor(0x0c202a);
  host.append(renderer.domElement);renderer.domElement.setAttribute('aria-label','可旋转的七胞光子芯片三维构造');
@@ -49,9 +49,9 @@ function makeChipScene(host, mesh, pick){
  for(const cell of mesh.cells){const t=label(cell.id,'#a3c3cd',.46);t.position.set(cell.center[0],.05,cell.center[1]);chip.add(t)}
  for(const b of mesh.boundary){
   const p=points[b.port].clone(),west=/^(in|testW|termW)/.test(b.name),x=center.x+(west?-1:1)*(W/2-.18);
-  const siblings=mesh.boundary.filter(v=>(/^(in|testW|termW)/.test(v.name))===west).sort((a,b)=>points[a.port].z-points[b.port].z);
-  const z=center.z+(siblings.indexOf(b)-2.5)*D/7,pad=new T.Vector3(x,.082,z);p.y=.082;
-  segment(p,pad,material(0x7daba9),.011);box(chip,gold,x,.043,z,.18,.042,.14);
+  const siblings=padMap.boundary.filter(v=>(/^(in|testW|termW)/.test(v.name))===west).sort((a,b)=>points[a.port].z-points[b.port].z);
+  const z=center.z+(siblings.findIndex(v=>v.name===b.name)-2.5)*D/7,pad=new T.Vector3(x,.082,z);p.y=.082;
+  segment(p,pad,material(['in1','testW','out4','testE'].includes(b.name)?0xd79bff:0x7daba9),.011);box(chip,gold,x,.043,z,.18,.042,.14);
   const t=label(b.name,'#d8e9df',.52);t.position.set(x,.19,z);chip.add(t);
  }
  const tag=label('T01','#ffefbd',.58);chip.add(tag);
@@ -74,8 +74,8 @@ function makeChipScene(host, mesh, pick){
   const hit=ray.intersectObjects(hitObjects,false)[0];if(hit)pick(hit.object.userData);
  };
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(9,zoom*Math.exp(-e.deltaY*.001)));draw()},{passive:false});
- new ResizeObserver(draw).observe(host);
- return {reset,inspect(i){const n=mesh.nodes[i];aim.set(n.center[0],.09,n.center[1]);zoom=7;el=.72;draw()},update(f,selected,focus){
+ const observer=new ResizeObserver(draw);observer.observe(host);
+ return {reset,pose(){return {az,el,zoom,target:aim.toArray()}},restore(v){if(v){az=v.az;el=v.el;zoom=v.zoom;aim.fromArray(v.target);draw()}},dispose(){observer.disconnect();scene.traverse(o=>{o.geometry?.dispose();const m=o.material;if(m){m.map?.dispose();m.dispose()}});renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()},inspect(i){const n=mesh.nodes[i];aim.set(n.center[0],.09,n.center[1]);zoom=7;el=.72;draw()},update(f,selected,focus){
   const related=new Set(f.related.map(r=>r.i));
   wires.forEach((o,i)=>{const c=o.material.color;if(i===focus)c.setHex(0xfff0ab);else if(related.has(i))c.setHex(0xffa03e);else c.setRGB(.035,.16+Math.min(.7,Math.sqrt(f.linkPower[i])),.15+Math.min(.5,Math.sqrt(f.linkPower[i])));});
   units.forEach((o,i)=>o.material.color.setHex(i===selected?0xf6c26b:0x367979));

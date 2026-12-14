@@ -1,6 +1,12 @@
-const $=id=>document.getElementById(id),M=Hex7.mesh,colors=['#008b73','#3164cd','#9761aa','#c2701c','#a84056'];
+const $=id=>document.getElementById(id),colors=['#008b73','#3164cd','#9761aa','#c2701c','#a84056'];
 let config,report,index=0,selected=0,linkFocus=null;
-const defaultReport=Hex7.measure(Hex7.example());
+const embeddedNet=typeof embeddedDesign==='undefined'?null:embeddedDesign?.topology;
+let engine=(embeddedNet?embeddedNet===Hex7V2.version:new URLSearchParams(location.search).get('net')!=='v1')?Hex7V2:Hex7;
+let M=engine.mesh, defaultReport=engine.measure(engine.example());
+const baselineCache=new Map();
+function seeds(model,t){return model===Hex7V2&&t!=='B'?Hex7V2Baselines[t]:Hex7Baselines[t]}
+function reference(model,t){const key=model.version+t;if(!baselineCache.has(key))baselineCache.set(key,model.measure(seeds(model,t)));return baselineCache.get(key);}
+let oppositeReport;
 let currentBase='',chipScene,threeView=true;
 const fmt=(v,n=2)=>v==null?'—':v.toFixed(n);
 function save(name,value){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
@@ -14,8 +20,8 @@ function graph(f){
   s+='<path d="M'+a+' L'+b+'" fill="none" stroke="'+color+'" stroke-width="'+(linkFocus===i?6:hot?3.6:1.4+2*Math.min(1,Math.sqrt(v)))+'"><title>'+l.id+' · '+M.ports[l.a].id+' ↔ '+M.ports[l.b].id+' · '+fmt(v,5)+' mW</title></path>';
  });
  for(const west of [true,false]){
-  const group=M.boundary.filter(b=>west?b.name.startsWith('in')||b.name.endsWith('W'):b.name.startsWith('out')||b.name.endsWith('E')).sort((a,b)=>point(a.port)[1]-point(b.port)[1]);
-  group.forEach((b,j)=>{const p=point(b.port),x=west?49:704,y=46+j*69,color=b.name===f.target?'#ffb55e':b.name===f.input?'#c4ffda':'#84a5ab';
+  const group=M.boundary.filter(b=>west?b.name.startsWith('in')||b.name.endsWith('W'):b.name.startsWith('out')||b.name.endsWith('E')).sort((a,b)=>point(Hex7.io[a.name])[1]-point(Hex7.io[b.name])[1]);
+  group.forEach((b,j)=>{const p=point(b.port),x=west?49:704,y=46+j*69,color=b.name===f.target?'#ffb55e':b.name===f.input?'#c4ffda':['in1','testW','out4','testE'].includes(b.name)?'#d79bff':'#84a5ab';
    s+='<path d="M'+p+' L'+(west?86:677)+' '+y+' H'+x+'" fill="none" stroke="'+color+'" stroke-width="1.5"/><text x="'+(x+(west?-3:3))+'" y="'+(y+4)+'" text-anchor="'+(west?'end':'start')+'" fill="'+color+'" font-size="12">'+b.name+'</text>';
   });
  }
@@ -54,16 +60,30 @@ function render(){
  drawMatrices();
 }
 function submit(value,label='自定义'){
- try{const d=Hex7.normalize(value),r=Hex7.measure(d);currentBase=label;config=d;report=r;linkFocus=null;$('json').value=JSON.stringify(d);$('err').textContent='';$('status').textContent=r.status==='pass'?'全项通过':'部分工况未通过';$('status').className=r.status==='pass'?'':'bad';$('summary').textContent=r.frames.filter(f=>f.pass).length+' / 57 工况通过　·　136 路 DAC　·　1 mW 输入';render();}
+ try{const d=engine.normalize(value),r=engine.measure(d);oppositeReport=(engine===Hex7?Hex7V2:Hex7).measure(d.dac);currentBase=label;config=d;report=r;linkFocus=null;$('json').value=JSON.stringify(d);$('err').textContent='';$('status').textContent=r.status==='pass'?'全项通过':'部分工况未通过';$('status').className=r.status==='pass'?'':'bad';$('summary').textContent=r.frames.filter(f=>f.pass).length+' / 57 工况通过　·　136 路 DAC　·　1 mW 输入';render();}
  catch(e){$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='配置被拒绝';$('status').className='bad';$('summary').textContent='下方保留上一次有效配置的结果';}
 }
-function read(s){try{submit(JSON.parse(s))}catch(e){$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='JSON 无效';$('summary').textContent='下方保留上一次有效配置的结果';}}
+function read(s){try{const x=JSON.parse(s);if(x?.topology===Hex7.version||x?.topology===Hex7V2.version)setModel(x.topology===Hex7.version?Hex7:Hex7V2);submit(x)}catch(e){$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='JSON 无效';$('summary').textContent='下方保留上一次有效配置的结果';}}
 $('unit').replaceChildren(...M.nodes.map(n=>new Option(n.id,n.index)));$('unit').onchange=()=>{selected=+$('unit').value;render()};
 $('failed').onchange=$('task').onchange=()=>{const i=report.frames.findIndex(f=>(!$('failed').checked||!f.pass)&&(!$('task').value||$('task').value===f.task));if(i>=0)index=i;linkFocus=null;render()};
 $('apply').onclick=()=>read($('json').value);$('file').onchange=async e=>{if(e.target.files[0])read(await e.target.files[0].text());e.target.value=''};
 $('report').onclick=()=>save('hex7-report.json',report);$('export').onclick=()=>save('hex7-dac.json',config);$('netlist').onclick=()=>save('hex7-netlist.json',M);
+function compareHardware(i){
+ const fmtStats=(r,t)=>{const f=r.frames.filter(v=>v.task===t);return fmt(f[0].meanF,4)+' · '+f.filter(v=>v.pass).length+'/'+f.length};
+ const label=engine===Hex7?'v1':'v2';
+ const a=engine===Hex7?report:oppositeReport,b=engine===Hex7V2?report:oppositeReport;
+ const bbtn=[...$('baselines').querySelectorAll('button')].find(b=>b.dataset.task==='B');
+ if(bbtn)bbtn.textContent=engine===Hex7V2?'B 旧版码':'B 基线';
+ if($('task').value){const group=report.frames.filter(f=>f.task===$('task').value),passed=group.filter(f=>f.pass).length;
+ $('status').textContent=$('task').value+' 任务 '+passed+'/'+group.length;$('status').className=passed===group.length?'':'bad';
+ }else{$('status').textContent=report.status==='pass'?'全项通过':'部分工况未通过';$('status').className=report.status==='pass'?'':'bad';}
+ $('net1').setAttribute('aria-pressed',String(engine===Hex7));$('net2').setAttribute('aria-pressed',String(engine===Hex7V2));
+ $('hardwareCompare').innerHTML='<table><tr><th>驱动方式</th><th>任务</th><th>原版 v1 · 平均 F / 通过数</th><th>改线 v2 · 平均 F / 通过数</th></tr>'+['C','D'].flatMap(t=>[['同一组当前 DAC',a,b],['各自优化 DAC',reference(Hex7,t),reference(Hex7V2,t)]].map(([name,x,y])=>'<tr><td>'+name+'</td><td>'+t+'</td><td>'+fmtStats(x,t)+'</td><td>'+fmtStats(y,t)+'</td></tr>')).join('')+'</table>';
+ const stats=r=>{const s=hexSingularValues(r.matrices[i].U);return 'F '+fmt(r.matrices[i].F,4)+'，秩 '+s.filter(v=>v>s[0]*1e-9).length+'，σₘᵢₙ '+s[3].toExponential(3)};
+ $('witness').textContent='当前 3D 网表 '+label+'　｜　同组 DAC，'+a.matrices[i].w+' nm　｜　v1 '+stats(a)+'　｜　v2 '+stats(b)+'（相对容差 10⁻⁹）';
+}
 function drawMatrices(){
- const i=+$('matrixwave').value||0;
+ const i=+$('matrixwave').value||0;compareHardware(i);
  for(const [r,id] of [[report,'matrix'],[defaultReport,'defaultmatrix']]){
   const m=r.matrices[i];$(id).textContent='行 out1–4，列 in1–4 · 复振幅\n'+m.U.map(row=>row.map(([a,b])=>a.toFixed(3)+(b<0?'':'+')+b.toFixed(3)+'i').join('   ')).join('\n')+'\n效率 '+fmt(m.efficiency*100)+'% · F '+fmt(m.F,4);
  }
@@ -89,11 +109,11 @@ function comparison(f){
  if(f.task!=='B')$('matrixwave').value=report.matrices.findIndex(v=>v.task===f.task&&v.w===f.w);
 }
 function baseline(t){
- const d=t==='默认'?Hex7.example():{type:'hex7',dac:[...Hex7Baselines[t]]};
+ const d=t==='默认'?engine.example():{type:'hex7',dac:[...seeds(engine,t)]};
  $('task').value=t==='默认'?'':t;$('failed').checked=false;
- const sample=Hex7.measure(d);index=sample.frames.findIndex(f=>f.task===t&&f.pass);if(index<0)index=Math.max(0,sample.frames.findIndex(f=>f.task===t));const hit=sample.frames[index].related[0];selected=hit?M.links[hit.i].a>>2:0;submit(d,t==='默认'?t:t+' 基线');
+ const sample=engine.measure(d);index=sample.frames.findIndex(f=>f.task===t&&f.pass);if(index<0)index=Math.max(0,sample.frames.findIndex(f=>f.task===t));const hit=sample.frames[index].related[0];selected=hit?M.links[hit.i].a>>2:0;submit(d,t==='默认'?t:t==='B'&&engine===Hex7V2?'B 旧版码':t+' 基线');
 }
-for(const t of ['默认','B','C','D']){const b=document.createElement('button');b.textContent=t==='默认'?t:t+' 基线';b.onclick=()=>baseline(t);$('baselines').append(b)}
+for(const t of ['默认','B','C','D']){const b=document.createElement('button');b.dataset.task=t;b.textContent=t==='默认'?t:t+' 基线';b.onclick=()=>baseline(t);$('baselines').append(b)}
 defaultReport.matrices.forEach((v,i)=>$('matrixwave').add(new Option(v.task+' · '+v.w+' nm',i)));$('matrixwave').onchange=drawMatrices;
 for(let i=0;i<5;i++)$('specport').add(new Option('out'+(i+1),i));$('specport').onchange=()=>spectrum(report.frames[index]);
 function view(three){
@@ -101,9 +121,24 @@ function view(three){
  $('view3').setAttribute('aria-pressed',String(three));$('view2').setAttribute('aria-pressed',String(!three));
  if(three&&chipScene&&report)chipScene.update(report.frames[index],selected,linkFocus);
 }
-try{chipScene=makeChipScene($('chip3'),M,hit=>{if(hit.unit!==undefined)selected=hit.unit;if(hit.link!==undefined){linkFocus=hit.link;selected=M.links[hit.link].a>>2}render()});view(true)}
+function prepareScene(){const pose=chipScene?.pose();chipScene?.dispose();chipScene=null;$('view3').disabled=false;try{chipScene=makeChipScene($('chip3'),M,hit=>{if(hit.unit!==undefined)selected=hit.unit;if(hit.link!==undefined){linkFocus=hit.link;selected=M.links[hit.link].a>>2}render()},Hex7.mesh);chipScene.restore(pose);view(threeView)}
 catch(e){view(false);$('view3').disabled=true;$('viewhint').textContent='此浏览器无法创建 WebGL 场景，已显示同网表二维端口图。'}
+}
+function setModel(next){
+ if(engine===next)return;
+ engine=next;M=engine.mesh;defaultReport=engine.measure(engine.example());
+ // Drop the old field result before rebuilding geometry.
+ report=null;prepareScene();
+}
+function changeModel(next){
+ if(engine===next)return;const dac=[...config.dac];setModel(next);submit(dac,'跨网表 · 同组 DAC');
+}
+$('net1').onclick=()=>changeModel(Hex7);$('net2').onclick=()=>changeModel(Hex7V2);
+prepareScene();
 $('view3').onclick=()=>view(true);$('view2').onclick=()=>view(false);$('inspect3').onclick=()=>chipScene?.inspect(selected);$('homeview').onclick=()=>chipScene?.reset();
 let initial=typeof embeddedDesign==='undefined'?null:embeddedDesign;
 if(typeof embeddedDesign==='undefined'){try{const saved=sessionStorage.getItem('hex7-import');if(saved){initial=JSON.parse(saved);sessionStorage.removeItem('hex7-import')}}catch{}}
-if(initial===null)baseline('B');else{try{Hex7.normalize(initial)}catch{baseline('B')}submit(initial)}
+if(initial===null)baseline(engine===Hex7V2?'C':'B');else{
+ if(initial?.topology===Hex7.version||initial?.topology===Hex7V2.version)setModel(initial.topology===Hex7.version?Hex7:Hex7V2);
+ try{engine.normalize(initial)}catch{baseline(engine===Hex7V2?'C':'B')}submit(initial)
+}

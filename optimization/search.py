@@ -1,5 +1,5 @@
 """Optimize the frozen hex7 scattering network; always grade integer candidates in JS."""
-import json, sys, subprocess
+import json, sys, subprocess, os
 from pathlib import Path
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -7,7 +7,8 @@ from scipy.sparse.linalg import splu
 from scipy.optimize import minimize
 
 ROOT=Path(__file__).resolve().parents[1]
-mesh=json.loads(subprocess.check_output(['node','-e',"console.log(JSON.stringify(require('./dist/hex7').mesh))"],cwd=ROOT))
+model="./dist/hex7-v2" if os.getenv("HEX7_VERSION")=="2" else "./dist/hex7"
+mesh=json.loads(subprocess.check_output(['node','-e',f"console.log(JSON.stringify(require('{model}').mesh))"],cwd=ROOT))
 io={b['name']:b['port'] for b in mesh['boundary']}
 mates=np.full(136,-1)
 for l in mesh['links']:

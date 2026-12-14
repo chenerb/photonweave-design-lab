@@ -76,3 +76,24 @@ node optimization/polish.cjs D d0.json d1.json
 ```
 
 浮点搜索轨迹会随线性代数库而变化。已发布整数码以 dist/hex7-baselines.js 为准。
+
+## 双版本七胞对照
+
+v1 保留原始网表、默认配置和 B/C/D 基线。v2 的最小化范围是保留 62 条内部连线、同侧交换边界引出端、保持固定的西入东出封装引脚。交换西侧 in1(T04.c) 与 testW(T04.a)，东侧 out4(T21.a) 与 testE(T18.d)。out2 仍接 T17.d。每一侧各一次互换；单改西侧保留 out2/out4 行依赖，单改东侧保留西端 in1/in2 通过 T03.c 的单通道瓶颈。此定义下至少需要两次互换。v2 的出入射参考面仍为 TBU 引脚，三维外引走线为封装接入示意，未回标封装路径长度。
+
+hex7-portmap-2 使用相同器件模型、求解器和通过判据。构建脚本为 optimization/build-hex7-v2.cjs。原默认 DAC 同时施加于两版，在 C/D 的全部 13 个波长，原版秩为 3，新版秩为 4（σ₁ × 10⁻⁹ 容差）。1541.134 nm 新版奇异值为 0.821957、0.649710、0.374426、0.048816。
+
+| 任务 | v1 各自基线 | v2 各自基线 | v2 最差 F | v2 最差串扰 | v2 最差插损 |
+|---|---|---|---:|---:|---:|
+| C | 0/8，平均 F 0.6135 | 8/8，平均 F 0.9995 | 0.9995 | −30.43 dB | 0.56 dB |
+| D | 0/44，平均 F 0.4921 | 44/44，平均 F 0.9943 | 0.9887 | −27.57 dB | 5.58 dB |
+
+C 与 D 各使用一个 136 路整数量化控制向量；D 结果针对约定的 11 波长标称初筛。界面点网表按钮保留当前 DAC、输入、波长与相机视角，点 C/D 基线加载所选硬件的优化码。对照表另列两版各自基线，3D 紫色外引线标示改接位置。v2 的 B 按钮复用旧版 B 码，供交叉测试。本次未优化新版 B。
+
+    node bench.cjs baseline hex7-v2 C > v2-c.json
+    node bench.cjs verify hex7-v2 v2-c.json c.html > c-report.json
+    node bench.cjs baseline hex7-v2 D > v2-d.json
+    node bench.cjs verify hex7-v2 v2-d.json d.html > d-report.json
+    node tests/hex7-v2.cjs
+
+verify 同时评价 B/C/D，退出状态仍取决于全部 57 个工况；读取 frames 中对应 task 的 pass 判据可复核单任务成绩。hex7 仍指定原版。裸数组须随任务参数指定版本，带 topology 的配置若与指定网表不匹配会被拒绝。
