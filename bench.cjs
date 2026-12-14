@@ -19,7 +19,7 @@ try{
   if(html){
    const asset=name=>fs.readFileSync(path.join(__dirname,'dist',name),'utf8');
    const json=JSON.stringify(isHex?Hex7.normalize(design):design).replaceAll('<','\\u003c');
-   const page=asset(isHex?'hex7.html':'index.html').replace('<link rel="stylesheet" href="bench.css">',()=>'<style>'+asset('bench.css')+'</style>')
+   const page=asset(isHex?'hex7.html':'index.html').replace(/<nav class="site-nav"[^>]*>[\s\S]*?<\/nav>/,'').replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name)=>'<style>'+asset(name)+'</style>')
      .replace(/<script src="([^"]+)"><\/script>/g,(_,name)=>'<script>'+((name==='bench-ui.js'||name==='hex7-ui.js')?'const embeddedDesign='+json+';\n':'')+asset(name)+'</script>')
      .replace(/<a href="agent-kit.zip" download>[^<]*<\/a>/g,'')
      .replace(/<a href="(?:simulator\.html|library\.html|sources\/presets\.py)">[^<]*<\/a>/g,'');

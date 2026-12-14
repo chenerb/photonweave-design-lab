@@ -48,24 +48,39 @@ function render(){
  const f=report.frames[index],n=M.nodes[selected];$('unit').value=selected;graph(f);if(threeView&&chipScene)chipScene.update(f,selected,linkFocus);spectrum(f);comparison(f);
  $('condition').textContent=f.task+' · '+f.input+' → '+f.target+' · '+f.w+' nm';
  $('meters').innerHTML=Object.entries(f.values).map(([k,v])=>'<div class="meter"><b>'+k+'</b><i><b style="width:'+Math.min(100,v*100)+'%"></b></i><output>'+fmt(v,5)+'</output></div>').join('');
- $('why').style.color=f.pass?'#16694f':'#944735';$('why').textContent=(f.pass?'通过':'失败')+' · 插损 '+fmt(f.il)+' dB（≤ '+(f.task==='B'?6:12)+'），串扰 '+fmt(f.xt)+' dB（≤ '+(f.task==='B'?-25:-20)+'）'+(f.F!==undefined?'，F '+fmt(f.F,4)+'（≥ 0.90），均值 '+fmt(f.meanF,4)+'（≥ 0.95）':'，峰位 '+fmt(f.filter.peak_nm,3)+' nm（±0.15），相邻间距 '+(f.filter.spacing_ok?'通过':'失败')+'，群延迟起伏 '+fmt(f.filter.delay_ripple_ps,3)+' ps（≤ 0.5）');
+ $('toUnit').textContent='调节 '+n.id+' 的 DAC';
+ $('why').style.color=f.pass?'#16694f':'#944735';$('why').textContent=(f.pass?'此工况通过。':'此工况未通过。')+'目标 '+f.target+' 插损 '+fmt(f.il)+' dB，最大串扰 '+fmt(f.xt)+' dB。';
  $('path').innerHTML=(f.method==='energized_links'?'未检出目标场重叠，列出已激励链路。':'观测端 '+f.suspect+' · 正反向场重叠排序')+'<br>'+f.related.map(v=>{const l=M.links[v.i];return '<button data-link="'+v.i+'" data-pin="'+(l.a>>2)+'">'+l.id+' '+M.ports[l.a].id+' ↔ '+M.ports[l.b].id+'</button>';}).join('')||'当前观测端无可测场重叠';
  $('path').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=+b.dataset.pin;linkFocus=+b.dataset.link;render()});
  $('pins').textContent='出射功率 (mW)　'+['a','b','c','d'].map((k,j)=>k+' '+fmt(f.pins[selected*4+j],4)).join('　');
  $('controls').replaceChildren();Hex7.keys.forEach((key,j)=>{const pos=selected*4+j,l=document.createElement('label'),s=document.createElement('input'),o=document.createElement('output');Object.assign(s,{type:'range',min:0,max:255,step:1,value:config.dac[pos]});o.value=s.value;s.oninput=()=>o.value=s.value;s.onchange=()=>{const d=structuredClone(config);d.dac[pos]=+s.value;submit(d)};l.append(['上臂','下臂','上环','下环'][j]+' #'+(pos+1),s,o);$('controls').append(l)});
- $('frames').replaceChildren();
+ $('frames').replaceChildren();$('caseMobile').replaceChildren();
  report.frames.forEach((v,i)=>{if(($('failed').checked&&v.pass)||($('task').value&&$('task').value!==v.task))return;
-  const b=document.createElement('button');b.textContent=(v.pass?'通过':'失败')+'　'+v.task+' · '+v.input+' → '+v.target+'　'+v.w+' nm';b.setAttribute('aria-current',String(index===i));b.onclick=()=>{index=i;linkFocus=null;const first=v.related[0];if(first)selected=M.links[first.i].a>>2;render()};$('frames').append(b);
+  const b=document.createElement('button');b.innerHTML='<b>'+v.input+' → '+v.target+'</b><i class="'+(v.pass?'':'failed')+'">'+(v.pass?'通过':'失败')+'</i><small>'+v.task+' · '+v.w+' nm</small>';$('caseMobile').add(new Option(v.task+' · '+v.input+' → '+v.target+' · '+v.w+' nm · '+(v.pass?'通过':'失败'),i));b.setAttribute('aria-current',String(index===i));b.onclick=()=>pickCase(i);$('frames').append(b);
  });
+ $('caseMobile').value=index;
+ $('caseMobile').disabled=!$('caseMobile').options.length;
+ $('emptyCases').hidden=!!$('caseMobile').options.length;
  drawMatrices();
 }
 function submit(value,label='自定义'){
  try{const d=engine.normalize(value),r=engine.measure(d);oppositeReport=(engine===Hex7?Hex7V2:Hex7).measure(d.dac);currentBase=label;config=d;report=r;linkFocus=null;$('json').value=JSON.stringify(d);$('err').textContent='';$('status').textContent=r.status==='pass'?'全项通过':'部分工况未通过';$('status').className=r.status==='pass'?'':'bad';$('summary').textContent=r.frames.filter(f=>f.pass).length+' / 57 工况通过　·　136 路 DAC　·　1 mW 输入';render();}
- catch(e){$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='配置被拒绝';$('status').className='bad';$('summary').textContent='下方保留上一次有效配置的结果';}
+ catch(e){showPage('configure');$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='配置被拒绝';$('status').className='bad';$('summary').textContent='下方保留上一次有效配置的结果';}
 }
-function read(s){try{const x=JSON.parse(s);if(x?.topology===Hex7.version||x?.topology===Hex7V2.version)setModel(x.topology===Hex7.version?Hex7:Hex7V2);submit(x)}catch(e){$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='JSON 无效';$('summary').textContent='下方保留上一次有效配置的结果';}}
+function Hex7Validator(x){(x?.topology===Hex7V2.version?Hex7V2:x?.topology===Hex7.version?Hex7:engine).normalize(x)}
+function read(s){try{const x=JSON.parse(s);try{Hex7Validator(x)}catch(e){submit(x);return;}if(x?.topology===Hex7.version||x?.topology===Hex7V2.version)setModel(x.topology===Hex7.version?Hex7:Hex7V2);submit(x)}catch(e){showPage('configure');$('err').closest('details').open=true;$('err').textContent=e.message;$('status').textContent='JSON 无效';$('summary').textContent='下方保留上一次有效配置的结果';}}
+function showPage(name){
+ for(const page of ['trace','compare','configure'])$(page).hidden=page!==name;
+ document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===name)));
+ if(name==='trace'&&threeView&&chipScene&&report)chipScene.update(report.frames[index],selected,linkFocus);
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+$('toUnit').onclick=()=>{showPage('configure');$('unit').focus()};
+$('toTrace').onclick=()=>{showPage('trace');document.querySelector('[data-page=trace]').focus()};
+function pickCase(i){index=i;linkFocus=null;const f=report.frames[i],first=f.related[0];if(first)selected=M.links[first.i].a>>2;$('gapDetails').open=!f.pass;render();}
+$('caseMobile').onchange=()=>pickCase(+$('caseMobile').value);
 $('unit').replaceChildren(...M.nodes.map(n=>new Option(n.id,n.index)));$('unit').onchange=()=>{selected=+$('unit').value;render()};
-$('failed').onchange=$('task').onchange=()=>{const i=report.frames.findIndex(f=>(!$('failed').checked||!f.pass)&&(!$('task').value||$('task').value===f.task));if(i>=0)index=i;linkFocus=null;render()};
+$('failed').onchange=$('task').onchange=()=>{const i=report.frames.findIndex(f=>(!$('failed').checked||!f.pass)&&(!$('task').value||$('task').value===f.task));if(i>=0)pickCase(i);else render()};
 $('apply').onclick=()=>read($('json').value);$('file').onchange=async e=>{if(e.target.files[0])read(await e.target.files[0].text());e.target.value=''};
 $('report').onclick=()=>save('hex7-report.json',report);$('export').onclick=()=>save('hex7-dac.json',config);$('netlist').onclick=()=>save('hex7-netlist.json',M);
 function compareHardware(i){
@@ -73,9 +88,9 @@ function compareHardware(i){
  const label=engine===Hex7?'v1':'v2';
  const a=engine===Hex7?report:oppositeReport,b=engine===Hex7V2?report:oppositeReport;
  const bbtn=[...$('baselines').querySelectorAll('button')].find(b=>b.dataset.task==='B');
- if(bbtn)bbtn.textContent=engine===Hex7V2?'B 旧版码':'B 基线';
+ if(bbtn)bbtn.textContent=engine===Hex7V2?'B 滤波（v1 码）':'B 五通道滤波';
  if($('task').value){const group=report.frames.filter(f=>f.task===$('task').value),passed=group.filter(f=>f.pass).length;
- $('status').textContent=$('task').value+' 任务 '+passed+'/'+group.length;$('status').className=passed===group.length?'':'bad';
+ $('status').textContent=$('task').value+' · '+passed+' / '+group.length+' 通过';$('status').className=passed===group.length?'':'bad';
  }else{$('status').textContent=report.status==='pass'?'全项通过':'部分工况未通过';$('status').className=report.status==='pass'?'':'bad';}
  $('net1').setAttribute('aria-pressed',String(engine===Hex7));$('net2').setAttribute('aria-pressed',String(engine===Hex7V2));
  $('hardwareCompare').innerHTML='<table><tr><th>驱动方式</th><th>任务</th><th>原版 v1 · 平均 F / 通过数</th><th>改线 v2 · 平均 F / 通过数</th></tr>'+['C','D'].flatMap(t=>[['同一组当前 DAC',a,b],['各自优化 DAC',reference(Hex7,t),reference(Hex7V2,t)]].map(([name,x,y])=>'<tr><td>'+name+'</td><td>'+t+'</td><td>'+fmtStats(x,t)+'</td><td>'+fmtStats(y,t)+'</td></tr>')).join('')+'</table>';
@@ -104,8 +119,9 @@ function comparison(f){
  }else{metric('波长 F',f.F,old.F,.90,false);metric('均值 F',f.meanF,old.meanF,.95,false);}
  $('gaps').innerHTML='<table><tr><th>指标</th><th>默认</th><th>当前</th><th>门槛</th><th>差距</th></tr>'+rows.map(r=>'<tr class="'+(r[5]?'miss':'')+'">'+r.slice(0,5).map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</table>';
  const count=(r,t)=>r.frames.filter(f=>(t==='全部'||f.task===t)&&f.pass).length;
+ $('activeConfig').textContent='当前 DAC：'+currentBase;
  $('scoreline').textContent=currentBase+'　｜　通过数（默认 → 当前）　'+['B','C','D','全部'].map((t,j)=>t+' '+count(defaultReport,t)+' → '+count(report,t)+' / '+[5,8,44,57][j]).join('　');
- $('baselines').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===currentBase)));
+ $('baselines').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(currentBase==='默认'?b.dataset.task==='默认':/^[BCD] /.test(currentBase)&&currentBase[0]===b.dataset.task)));
  if(f.task!=='B')$('matrixwave').value=report.matrices.findIndex(v=>v.task===f.task&&v.w===f.w);
 }
 function baseline(t){
@@ -113,7 +129,7 @@ function baseline(t){
  $('task').value=t==='默认'?'':t;$('failed').checked=false;
  const sample=engine.measure(d);index=sample.frames.findIndex(f=>f.task===t&&f.pass);if(index<0)index=Math.max(0,sample.frames.findIndex(f=>f.task===t));const hit=sample.frames[index].related[0];selected=hit?M.links[hit.i].a>>2:0;submit(d,t==='默认'?t:t==='B'&&engine===Hex7V2?'B 旧版码':t+' 基线');
 }
-for(const t of ['默认','B','C','D']){const b=document.createElement('button');b.dataset.task=t;b.textContent=t==='默认'?t:t+' 基线';b.onclick=()=>baseline(t);$('baselines').append(b)}
+for(const t of ['默认','B','C','D']){const b=document.createElement('button');b.dataset.task=t;b.textContent=({'默认':'默认码',B:'B 五通道滤波',C:'C 双波长路由',D:'D 宽带路由'})[t];b.onclick=()=>baseline(t);$('baselines').append(b)}
 defaultReport.matrices.forEach((v,i)=>$('matrixwave').add(new Option(v.task+' · '+v.w+' nm',i)));$('matrixwave').onchange=drawMatrices;
 for(let i=0;i<5;i++)$('specport').add(new Option('out'+(i+1),i));$('specport').onchange=()=>spectrum(report.frames[index]);
 function view(three){
