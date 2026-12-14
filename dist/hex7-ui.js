@@ -45,7 +45,7 @@ function spectrum(f){
  s+='<path d="M'+X(f.w)+' 0V151" stroke="#253c46" stroke-dasharray="3 3"/>';$('spectrum').innerHTML=s;
  $('bands').innerHTML=report.filters.map((v,i)=>'<span style="color:'+colors[i]+'">'+v.output+' 峰 '+fmt(v.peak_nm,2)+' nm</span>').join('　');
 }
-function inspectUnit(){Experiment.inspect('hex7',M.nodes[selected].id)}
+function inspectUnit(){openTbuDetail()}
 $('structure').onclick=inspectUnit;
 function render(){
  Experiment.persist(config,$('task').value,M.nodes[selected].id,index,currentBase);

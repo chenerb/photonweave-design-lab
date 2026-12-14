@@ -25,4 +25,20 @@
 <details class="sheet"><summary>粘贴或编辑 DAC 数组</summary><p>T01 至 T34 依次排列，每四个整数分别控制上臂、下臂、上环和下环。范围为 0–255。</p><textarea id="json" aria-label="136 路 DAC 配置"></textarea><button id="apply">提交并重算</button><p id="err" role="alert"></p></details>
 <details class="sheet"><summary>网表构造、模型与筛查范围</summary>
 <p>原版 v1 的冻结接线中，out2 和 out4 对四个西侧输入的响应行线性相关。两行均只依赖 T17.a 的入射场，故 4×4 矩阵秩至多为 3。归一化保真度最多为 3/4，低于 C/D 的逐波长 0.90 与均值 0.95 门槛。</p><p>七个胞共享八条边。四端口 TBU 的 a、b 位于局部负轴端，c、d 位于正轴端，参考面在单元两端。网表给出每个引脚的位置、朝向、胞归属与连接。62 条内部链路连接 124 个端点，另有 4 个输入、5 个输出、2 个测试口和 1 个匹配终端。未激励的外部端口均匹配。</p><p>每个 TBU 含两只 3 dB 耦合器与两个半径 10 µm 的全通环，双向复振幅方程同时闭合全部反馈环。互连使用半径 15 µm 的 60° 圆弧等效光程。沿用演示模型的 8 位 DAC、202 Ω 加热器与 Pπ = 80 mW。热串扰和共用回线尚未标定。</p><p>B 使用全阵列 in1 到五输出的中心波长、峰值、间距与群延迟筛查；C、D 使用复数矩阵保真度与逐路径插损和串扰。D 采用任务书的 11 波长初筛。B/C/D 基线分别优化，在同一模型与阈值上复算。例程通过数采用整数 DAC 的完整验证结果。内部链路按正向场和观测端反向场的重叠排序，作为排查线索。当前为标称紧凑模型，尚未验证掩模、单胞隔离、全角点及实测签核。</p></details></section></main>
-<script src="experiment.js"></script><script src="network.js"></script><script src="hex7.js"></script><script src="vendor/three.min.js"></script><script src="hex7-v2.js"></script><script src="hex7-rank.js"></script><script src="hex7-v2-baselines.js"></script><script src="hex7-three.js"></script><script src="hex7-baselines.js"></script><script src="hex7-ui.js"></script></body></html>
+<script src="experiment.js"></script><dialog id="tbuDetail" aria-labelledby="tbuTitle">
+ <div class="tbu-heading"><div><h2 id="tbuTitle"></h2><p id="tbuCase"></p></div><button id="tbuClose" autofocus>返回阵列</button></div>
+ <figure class="tbu-figure"><svg id="tbuDiagram" viewBox="0 0 600 192" role="group" aria-label="四端口双环 MZI 紧凑模型，选择相移器或微环以调节其 DAC">
+ <g class="tbu-wire" fill="none" stroke-width="3"><path d="M30 86H89 M30 108H89 M123 86 C149 86 149 62 175 62 H425 C451 62 451 86 477 86 M123 108 C149 108 149 135 175 135 H425 C451 135 451 108 477 108 M511 86H568 M511 108H568"/></g>
+ <g class="tbu-coupler"><rect x="87" y="77" width="38" height="42" rx="5"/><rect x="475" y="77" width="38" height="42" rx="5"/><path d="M91 86L121 108 M91 108L121 86 M479 86L509 108 M479 108L509 86"/></g>
+ <g class="tbu-label"><text x="18" y="90">a</text><text x="18" y="114">b</text><text x="580" y="90">c</text><text x="580" y="114">d</text><text x="106" y="146">耦合器 1</text><text x="494" y="146">耦合器 2</text><text x="106" y="165">3 dB</text><text x="494" y="165">3 dB</text></g>
+ <g data-drive="0" role="button" tabindex="0"><rect class="hit" x="176" y="17" width="103" height="56"/><rect class="phase" x="199" y="56" width="58" height="12" rx="4"/><text x="228" y="43"></text></g>
+ <g data-drive="2" role="button" tabindex="0"><rect class="hit" x="322" y="4" width="108" height="62"/><circle cx="375" cy="44" r="14"/><text x="375" y="21"></text></g>
+ <g data-drive="3" role="button" tabindex="0"><rect class="hit" x="174" y="132" width="108" height="59"/><circle cx="228" cy="153" r="14"/><text x="228" y="185"></text></g>
+ <g data-drive="1" role="button" tabindex="0"><rect class="hit" x="321" y="125" width="108" height="51"/><rect class="phase" x="346" y="129" width="58" height="12" rx="4"/><text x="375" y="165"></text></g>
+ </svg><figcaption>沿 a、b 至 c、d 读图。上下臂分别侧耦合一只全通微环。</figcaption></figure>
+ <div class="tbu-tuner"><label for="tbuSlider" id="tbuDrive"></label><input id="tbuSlider" type="range" min="0" max="255" step="1"><output for="tbuSlider" id="tbuCode"></output></div>
+ <p id="tbuEdit" aria-live="polite"></p>
+ <div class="tbu-readings"><section><h3>整阵列输出 <small>mW</small></h3><table id="tbuPower"></table></section><section><h3>任务通过数 <small>工况</small></h3><table id="tbuPass"></table></section></div>
+ <details><summary>器件参考与 PDK 约束</summary><section id="tbuPDK"></section></details>
+</dialog>
+<script src="network.js"></script><script src="hex7.js"></script><script src="vendor/three.min.js"></script><script src="hex7-v2.js"></script><script src="hex7-rank.js"></script><script src="hex7-v2-baselines.js"></script><script src="hex7-three.js"></script><script src="hex7-baselines.js"></script><script src="tbu-detail.js"></script><script src="hex7-ui.js"></script></body></html>
