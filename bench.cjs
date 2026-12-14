@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+const fs=require('node:fs');
+const path=require('node:path');
+const Bench=require('./dist/verify.js');
+const [command,task,file,html,...extra]=process.argv.slice(2);
+function emit(x){process.stdout.write(JSON.stringify(x,null,2)+'\n')}
+function usage(){throw Error('用法: node bench.cjs example mzi|bank|hex 或 node bench.cjs verify mzi|bank|hex design.json [工程图.html]；文件名 - 表示标准输入。')}
+try{
+ if(!Object.hasOwn(Bench.tasks,task)||extra.length)usage();
+ if(command==='example'&&!file)emit(Bench.example(task));
+ else if(command==='verify'&&file){
+  const design=JSON.parse(fs.readFileSync(file==='-'?0:file,'utf8'));
+  if(design?.type!==task)throw Error('设计类型与指定合同不一致');
+  const report=Bench.verify(design);
+  if(html){
+   const asset=name=>fs.readFileSync(path.join(__dirname,'dist',name),'utf8');
+   const json=JSON.stringify(design).replaceAll('<','\\u003c');
+   const page=asset('index.html').replace('<link rel="stylesheet" href="bench.css">',()=>'<style>'+asset('bench.css')+'</style>')
+     .replace(/<script src="([^"]+)"><\/script>/g,(_,name)=>'<script>'+(name==='bench-ui.js'?'const embeddedDesign='+json+';\n':'')+asset(name)+'</script>')
+     .replace(/<a href="agent-kit.zip" download>[^<]*<\/a>/g,'')
+     .replace(/<a href="(?:simulator\.html|library\.html|sources\/presets\.py)">[^<]*<\/a>/g,'');
+   fs.writeFileSync(html,page,{flag:'wx'});
+  }
+  emit({task,design,...report});process.exitCode=report.status==='pass'?0:report.status==='fail'?1:2;
+ }else usage();
+}catch(e){emit({version:Bench.version,status:'invalid',issues:[{severity:'error',code:'INPUT',part:'design',message:e.message}]});process.exitCode=2}

@@ -86,3 +86,7 @@ function solve(g,w,input){
  const gain=sub(sweep(ONE).end,zero.end);
  return sweep(div(zero.end,sub(ONE,gain))).outputs;
 }
+
+const PhotonicCore={network,scatter,pFull,waves,add,sub,mul,div,power,polar,Z,ONE};
+
+if(typeof module!=='undefined')module.exports=PhotonicCore;
