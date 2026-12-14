@@ -100,8 +100,8 @@ verify 同时评价 B/C/D，退出状态仍取决于全部 57 个工况；读取
 
 ### main 自动发布
 
-[打开 PhotonWeave 实验台](https://chenerb.github.io/photonweave-design-lab/)。main 的回归测试全部通过后，GitHub Pages 自动发布该次运行中的 dist/ 静态文件。在 Pages 生成的实验分享链接可以直接在未登录的浏览器中打开。
+[打开 PhotonWeave 实验台](https://chenerb.github.io/photonweave-demo/)。main 的回归测试全部通过后，工作流将该提交的 dist/ 文件树同步到独立公开库 chenerb/photonweave-demo 的 main，由 GitHub Pages 发布。源仓库和 agent-kit.zip 保持私有。在 Pages 生成的实验分享链接可以直接在未登录的浏览器中打开。
 
-推送到 main 后，GitHub Actions 运行 tests/ 下的全部 .cjs 回归套件。全部通过后，发布作业从同一提交收集 dist/ 静态资源，在原 Sites 网址原子替换整份实验台。部署作业读回提交号和资源包摘要，并校验首页、七胞页面和 Agent 下载包。重新发布旧内容请在 main 上创建 revert 提交。
+推送到 main 后，GitHub Actions 运行 tests/ 下的全部 .cjs 回归套件。全部通过后，发布作业从同一提交收集 dist/ 静态资源，在原 Sites 网址原子替换整份实验台。部署作业读回提交号和资源包摘要，并校验首页、七胞页面和前端脚本。重新发布旧内容请在 main 上创建 revert 提交。
 
 发布凭据存于仓库 Actions secrets。SITES_SERVICE_ACCESS 用于 Sites 私有访问，SITES_RELEASE_KEY 用于写入发布包。网站代码和资源的更新走此流程。修改承载发布接口的 deploy/worker.mjs、写入密钥指纹或存储绑定时，需通过 Sites 重新部署宿主，构建命令为 node deploy/build.mjs。
