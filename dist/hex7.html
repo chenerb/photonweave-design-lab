@@ -3,7 +3,7 @@
 <title>七胞阵列实验台 · PhotonWeave</title><link rel="stylesheet" href="bench.css"><link rel="stylesheet" href="platform-nav.css"><link rel="stylesheet" href="hex7-workspace.css"><link rel="stylesheet" href="unit-view.css"></head>
 <body><header class="site-header"><b><em>≋</em> PhotonWeave</b><nav class="site-nav" aria-label="平台导航"><a data-dest="home" href="index.html">首页</a><a data-dest="sim" href="simulator.html" aria-current="page">阵列仿真</a><a data-dest="verify" href="validate.html">阵列验证</a><a data-dest="library" href="library.html">器件库</a></nav></header>
 <main>
-<div class="mast"><div><h1>七胞阵列实验台</h1><p>MRR–MZI 六边形网格 · 34 个可调单元 · 136 路 DAC</p></div></div>
+<div class="mast"><div><h1>七胞阵列实验台</h1><p>MRR–MZI 六边形网格 · 34 个可调单元 · 136 路 DAC</p></div><button type="button" data-share>分享当前实验</button></div>
 <section class="setup" aria-label="设置实验">
 <div><h2>选择网表</h2><div class="choices"><button id="net1">原版 v1</button><button id="net2">改线 v2</button></div><small>切换硬件时保留当前 DAC。</small></div>
 <div><h2>载入参考配置</h2><div class="choices" id="baselines"></div><small id="activeConfig"></small></div>
@@ -26,4 +26,4 @@
 <details class="sheet"><summary>网表构造、模型与筛查范围</summary>
 <p>原版 v1 的冻结接线中，out2 和 out4 对四个西侧输入的响应行线性相关。两行均只依赖 T17.a 的入射场，故 4×4 矩阵秩至多为 3。归一化保真度最多为 3/4，低于 C/D 的逐波长 0.90 与均值 0.95 门槛。</p><p>七个胞共享八条边。四端口 TBU 的 a、b 位于局部负轴端，c、d 位于正轴端，参考面在单元两端。网表给出每个引脚的位置、朝向、胞归属与连接。62 条内部链路连接 124 个端点，另有 4 个输入、5 个输出、2 个测试口和 1 个匹配终端。未激励的外部端口均匹配。</p><p>每个 TBU 含两只 3 dB 耦合器与两个半径 10 µm 的全通环，双向复振幅方程同时闭合全部反馈环。互连使用半径 15 µm 的 60° 圆弧等效光程。沿用演示模型的 8 位 DAC、202 Ω 加热器与 Pπ = 80 mW。热串扰和共用回线尚未标定。</p><p>B 使用全阵列 in1 到五输出的中心波长、峰值、间距与群延迟筛查；C、D 使用复数矩阵保真度与逐路径插损和串扰。D 采用任务书的 11 波长初筛。B/C/D 基线分别优化，在同一模型与阈值上复算。例程通过数采用整数 DAC 的完整验证结果。内部链路按正向场和观测端反向场的重叠排序，作为排查线索。当前为标称紧凑模型，尚未验证掩模、单胞隔离、全角点及实测签核。</p></details></section></main>
 <script src="experiment.js"></script>
-<script src="network.js"></script><script src="hex7.js"></script><script src="vendor/three.min.js"></script><script src="hex7-v2.js"></script><script src="hex7-rank.js"></script><script src="hex7-v2-baselines.js"></script><script src="hex7-three.js"></script><script src="hex7-baselines.js"></script><script src="unit-view.js"></script><script src="tbu-detail.js"></script><script src="hex7-ui.js"></script></body></html>
+<script src="network.js"></script><script src="hex7.js"></script><script src="vendor/three.min.js"></script><script src="hex7-v2.js"></script><script src="hex7-rank.js"></script><script src="hex7-v2-baselines.js"></script><script src="hex7-three.js"></script><script src="hex7-baselines.js"></script><script src="unit-view.js"></script><script src="tbu-detail.js"></script><script src="share.js"></script><script src="hex7-ui.js"></script></body></html>

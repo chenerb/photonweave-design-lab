@@ -19,7 +19,7 @@ bank:`<g class="tbu-wire" stroke-width="3" fill="none"><path d="M55 52H545 M55 1
  <g data-drive="0" role="button" tabindex="0"><rect class="hit" x="243" y="55" width="114" height="82"/><circle cx="300" cy="96" r="38"/><text x="300" y="101"></text></g>`
 };
 const unitDialogMarkup=`<dialog id="tbuDetail" aria-labelledby="tbuTitle">
- <div class="tbu-heading"><div><h2 id="tbuTitle"></h2><p id="tbuCase"></p></div><button id="tbuClose" autofocus>返回阵列</button></div>
+ <div class="tbu-heading"><div><h2 id="tbuTitle"></h2><p id="tbuCase"></p></div><button type="button" data-share>分享当前实验</button><button id="tbuClose" autofocus>返回阵列</button></div>
  <figure class="tbu-figure"><svg id="tbuDiagram" viewBox="0 0 600 192" role="group"></svg><figcaption></figcaption></figure>
  <div class="tbu-tuner"><label for="tbuSlider" id="tbuDrive"></label><input id="tbuSlider" type="range" min="0" max="255" step="1"><output for="tbuSlider" id="tbuCode"></output></div>
  <p id="tbuEdit" aria-live="polite"></p>

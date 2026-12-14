@@ -2,7 +2,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const architectures={mzi:'前馈 MZI 网格',bank:'MRR 权重阵列',hex:'六边形 MRR–MZI 网格'};
 let design,run,frame=0,selected,timer,zoom=false;
-const prior=Experiment.resume?Experiment.get():null;
+const shared=Share.read('small');
+const prior=shared||(Experiment.resume?Experiment.get():null);
 let source=prior?.source||'参考设计',chip=null,threeView=true;
 let probe=null;
 $('stimulus').hidden=Experiment.mode!=='sim';
@@ -59,6 +60,7 @@ function applyDesign(value,focus,activeFrame=0,reuseGeometry=false){
  const ready=Boolean(run.metrics)&&run.frames.length>0,task=Object.hasOwn(Bench.tasks,value?.type)?Bench.tasks[value.type]:null;
  $('badge').textContent={invalid:'结构错误',pass:'验收通过',fail:'验收失败'}[run.status];$('badge').className=run.status==='pass'?'':'bad';
  $('summary').textContent=ready?task.name+'　·　'+run.metrics?.passed+' / '+run.frames.length+' 工况通过　·　总热功耗 '+run.metrics?.heater_mW.toFixed(1)+' mW':'请查看诊断并修正网表';
+ document.querySelector('.actions [data-share]').disabled=!ready;
  $('version').textContent=Bench.version;
  $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.type===value?.type)));
  $('contract').textContent=task?'任务为'+task.name+'。最多 '+task.budget+' 个单元，每工况目标端 ≥ '+task.limits[0]+' mW，最大非目标端 ≤ '+task.limits[1]+' mW，全阵列热功耗 ≤ '+task.limits[2]+' mW。':'未识别任务';
@@ -183,3 +185,9 @@ $('export').onclick=()=>download('design.json',design);$('report').onclick=()=>d
 applyDesign(typeof embeddedDesign==='undefined'?(prior?.design||Bench.example('mzi')):embeddedDesign,prior?.unit);
 if(prior&&run.frames.length){if(prior.probe&&Experiment.mode==='sim'){probe=prior.probe;$('inputPort').value=probe.input;$('wavelength').value=probe.w}frame=Math.min(prior.frame||0,run.frames.length-1);render()}
 if(Experiment.mode==='sim'){document.querySelector('h1').textContent='阵列仿真';Experiment.active('sim')}
+
+if(shared){
+ threeView=shared.three!==false&&!!chip;switchView();render();
+ if(shared.detail===true)inspectUnit();
+}
+Share.bind(()=>run.metrics?{design,task:design.type,unit:selected,frame,probe,three:threeView}:null);

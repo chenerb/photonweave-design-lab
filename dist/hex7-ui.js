@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id),colors=['#008b73','#3164cd','#9761aa','#c2701c','#a84056'];
 let config,report,index=0,selected=0,linkFocus=null;
-const prior=Experiment.resume&&Experiment.get()?.design?.type==='hex7'?Experiment.get():null;
+const shared=Share.read('hex7');
+const prior=shared||(Experiment.resume&&Experiment.get()?.design?.type==='hex7'?Experiment.get():null);
 const embeddedNet=typeof embeddedDesign==='undefined'?prior?.design.topology:embeddedDesign?.topology;
 let engine=(embeddedNet?embeddedNet===Hex7V2.version:new URLSearchParams(location.search).get('net')!=='v1')?Hex7V2:Hex7;
 let M=engine.mesh, defaultReport=engine.measure(engine.example());
@@ -157,7 +158,7 @@ $('net1').onclick=()=>changeModel(Hex7);$('net2').onclick=()=>changeModel(Hex7V2
 prepareScene();
 $('view3').onclick=()=>view(true);$('view2').onclick=()=>view(false);$('inspect3').onclick=()=>chipScene?.inspect(selected);$('homeview').onclick=()=>chipScene?.reset();
 let initial=typeof embeddedDesign==='undefined'?prior?.design??null:embeddedDesign;
-if(typeof embeddedDesign==='undefined'){try{const saved=sessionStorage.getItem('hex7-import');if(saved){initial=JSON.parse(saved);sessionStorage.removeItem('hex7-import')}}catch{}}
+if(!shared&&typeof embeddedDesign==='undefined'){try{const saved=sessionStorage.getItem('hex7-import');if(saved){initial=JSON.parse(saved);sessionStorage.removeItem('hex7-import')}}catch{}}
 if(initial===null)baseline(engine===Hex7V2?'C':'B');else{
  if(initial?.topology===Hex7.version||initial?.topology===Hex7V2.version)setModel(initial.topology===Hex7.version?Hex7:Hex7V2);
  try{engine.normalize(initial)}catch{baseline(engine===Hex7V2?'C':'B')}submit(initial,prior?.source||'自定义 DAC')
@@ -166,8 +167,16 @@ if(initial===null)baseline(engine===Hex7V2?'C':'B');else{
 if(prior){
  $('task').value=prior.task||'';
  index=prior.frame??Math.max(0,report.frames.findIndex(f=>f.task===prior.task&&f.pass));
- if(report.frames[index]?.task!==prior.task&&prior.task)index=Math.max(0,report.frames.findIndex(f=>f.task===prior.task));
+ if(!shared&&report.frames[index]?.task!==prior.task&&prior.task)index=Math.max(0,report.frames.findIndex(f=>f.task===prior.task));
  selected=Math.max(0,M.nodes.findIndex(n=>n.id===prior.unit));render();
 }
 Experiment.active(Experiment.mode==='verify'?'verify':'sim');
 if(Experiment.mode==='verify')showPage('compare');
+
+if(shared){
+ $('failed').checked=shared.failed===true;
+ view(shared.three!==false&&!!chipScene);showPage(shared.page);render();
+ if(shared.detail===true)inspectUnit();
+}
+Share.bind(()=>({design:config,task:$('task').value,unit:M.nodes[selected].id,frame:index,three:threeView,
+ failed:$('failed').checked,page:document.querySelector('[data-page][aria-pressed=true]').dataset.page}));
