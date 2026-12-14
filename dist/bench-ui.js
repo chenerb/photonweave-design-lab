@@ -8,7 +8,30 @@ let probe=null;
 $('stimulus').hidden=Experiment.mode!=='sim';
 $('excite').onclick=()=>{if(!run.frames.length||!$('wavelength').reportValidity()||!$('wavelength').value)return;probe={input:$('inputPort').value,w:+$('wavelength').value};render()};
 $('follow').onclick=()=>{probe=null;render()};
-function inspectUnit(){const n=design?.nodes?.find(n=>n.id===selected);if(n)Experiment.inspect(design.type,n.id,n)}
+function inspectUnit(){
+ const unit=design?.nodes?.find(n=>n.id===selected);if(!unit)return;
+ const type=design.type;
+ if(!run.metrics||!['bank','mzi'].includes(type)){Experiment.inspect(type,unit.id,unit);return}
+ stop();
+ const fixedFrame=frame,f=run.frames[fixedFrame],input=probe?.input??f.input,wavelength=probe?.w??f.wavelength_nm;
+ const keys=Bench.controls(type),nodeIndex=design.nodes.indexOf(unit),bank=type==='bank';
+ const peer=pin=>design.edges.find(e=>e.includes(unit.id+'.'+pin))?.find(p=>p!==unit.id+'.'+pin);
+ openUnitView({
+  type,unit,title:bank?'加下载微环':'前馈 MZI 单元',
+  condition:(probe?'自由激励':'验证工况')+'　'+input+' · '+wavelength+' nm · 1 mW',
+  caption:bank?'总线从 '+peer('a')+' 输入，直通端接 '+peer('c')+'。微环将谐振光耦合到下载端 '+peer('d')+'，加光端接 '+peer('b')+'。':'第一只耦合器分束，上臂相移后由第二只耦合器合束。输出相移器位于 c 端，连接 '+peer('c')+'。',
+  drives:bank?['微环加热器']:['上臂相移器','输出相移器'],offset:nodeIndex*keys.length,
+  readCode:j=>design.nodes[nodeIndex][keys[j]],
+  applyCode(j,value){
+   const updated=structuredClone(design);updated.nodes[nodeIndex][keys[j]]=value;
+   source='已调节 '+unit.id;applyDesign(updated,unit.id,fixedFrame,true);
+  },
+  snapshot(){
+   const sample=probe?Bench.evaluate(design,input,wavelength):run.frames[fixedFrame];
+   return {outputs:sample.outputs,tasks:{[Bench.tasks[type].name]:[run.metrics.passed,run.metrics.total]}};
+  }
+ });
+}
 $('structure').onclick=inspectUnit;
 function switchView(){
  $('small3d').hidden=!threeView;$('drawing').hidden=threeView;
@@ -26,11 +49,11 @@ function buildChip(){
  switchView();
 }
 function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
-function applyDesign(value,focus){
+function applyDesign(value,focus,activeFrame=0,reuseGeometry=false){
  stop();if(design?.type!==value?.type)probe=null;
  $('inputPort').replaceChildren(...(Bench.tasks[value?.type]?.inputs||[]).map(v=>new Option(v,v)));
  if(probe)$('inputPort').value=probe.input;
- design=value;run=Bench.verify(value);frame=0;
+ design=value;run=Bench.verify(value);frame=Math.min(activeFrame,Math.max(0,run.frames.length-1));
  selected=focus||value?.nodes?.[0]?.id;
  $('json').value=JSON.stringify(value,null,2);$('parse').textContent='';
  const ready=Boolean(run.metrics)&&run.frames.length>0,task=Object.hasOwn(Bench.tasks,value?.type)?Bench.tasks[value.type]:null;
@@ -47,7 +70,7 @@ function applyDesign(value,focus){
   const b=document.createElement('button');b.className='issue '+item.severity;b.textContent=(item.severity==='warning'?'警告':'错误')+' · '+item.code+' · '+item.part+'　'+item.message;
   b.onclick=()=>{stop();if(item.part.startsWith('edge ')){const e=value.edges[Number(item.part.slice(5))];selected=Array.isArray(e)?e.find(p=>typeof p==='string'&&p.includes('.'))?.split('.')[0]:selected;}if(item.frame!==undefined)frame=item.frame;if(value?.nodes?.some?.(n=>n?.id===item.part))selected=item.part;else if(item.frame!==undefined)selected=value.edges.find(e=>e[1]===item.part)?.[0]?.split('.')[0];render();};$('issues').append(b);
  }
- buildChip();render();
+ if(!reuseGeometry)buildChip();render();
 }
 function layout(){
  const ns=design.nodes,t=design.type,coords=new Map(),pins=new Map(),outer=new Map(),level=new Map();
